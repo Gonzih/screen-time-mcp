@@ -1,0 +1,58 @@
+# screen-time-mcp
+
+MCP server for enforcing AI usage limits for children. Daily caps, quiet hours, weekly budgets, cool-down periods, gamified streaks, and weekly parent reports via Telegram.
+
+## Tools
+
+### start_session({ profileId })
+Call at the beginning of every AI session. Returns whether the session is allowed and time remaining.
+- Checks quiet hours, daily cap, weekly budget, cool-down period in order
+- Returns warm block messages (not hard errors) when limits are hit
+- Returns warningMessage if close to daily limit
+
+### check_limits({ profileId, sessionId })
+Call periodically during a session (ideally every message). Returns current status.
+- Tracks real-time session duration
+- Returns warning when 5-10 minutes remain
+- Returns warning when session cap is near
+
+### end_session({ profileId, sessionId, messageCount? })
+Call when the session ends. Updates daily usage and streak.
+- Returns session duration and daily total
+- Returns streak info and motivational message for the child
+
+### get_usage({ profileId, days? })
+Parent tool. Returns daily usage entries, totals, and streak info.
+
+### update_limits({ profileId, settings })
+Parent tool. Updates limit settings at runtime (in-memory).
+
+### override_limits({ profileId, pin, extraMinutes })
+Parent tool. Grants a temporary extension of the daily limit with PIN authentication.
+
+### send_report({ profileId })
+Parent tool. Generates and sends the weekly usage report via Telegram.
+
+## Configuration (environment variables)
+
+- SCREEN_TIME_PROFILE_ID — child profile identifier
+- SCREEN_TIME_CHILD_NAME — child's name for reports
+- SCREEN_TIME_DB — path to SQLite database (default: ~/.screen-time-mcp/usage.sqlite)
+- DAILY_LIMIT_MINS — daily AI time cap (default: 45)
+- SESSION_LIMIT_MINS — per-session cap (default: 30)
+- WEEKLY_BUDGET_MINS — weekly total budget (default: 240)
+- COOL_DOWN_MINS — required break between sessions (default: 30)
+- PARENT_OVERRIDE_PIN — PIN for parent overrides
+- QUIET_HOURS — comma-separated ranges like "21:00-07:00,07:00-08:00"
+- TELEGRAM_BOT_TOKEN — Telegram bot token for reports
+- TELEGRAM_PARENT_CHAT_ID — parent's Telegram chat ID
+- REPORT_DAY — day of week for weekly report (default: sunday)
+- DAILY_REPORT — send daily summaries to parent (default: false)
+- BANK_UNUSED_TIME — bank unused daily minutes for a bonus day (default: false)
+
+## Session flow
+
+1. AI assistant calls start_session at conversation start
+2. AI assistant calls check_limits every message
+3. If check_limits returns withinLimits=false or a warning, relay the message to the child
+4. AI assistant calls end_session when conversation ends
